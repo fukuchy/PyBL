@@ -109,17 +109,18 @@ def test_claims_match_reference_in_random_games(seed):
                 assert state.get_flag_owner(i) == expected
 
 
-def test_judge_flag_rule3_draw_is_certain():
+def test_judge_flag_certain_draw_is_proof_of_completer():
     # 後手の R1, Y2, B4 (ホスト, 合計7) に対し, 先手の G1, P2 は盤面に無い4のカードでしか完成できず必ず合計7のホストになる
     first, second = cards("G1", "P2"), cards("R1", "Y2", "B4")
     off_board = {int(c) for c in cards("Y4", "G4", "P4", "O4")}
     board = int(pybl.ALL_CARDS) & ~sum(1 << c for c in off_board)
-    # (2) は手番プレイヤーのみなので先手の手番では判定されず, (3) で先に完成させた後手が確保する
-    assert pybl.judge_flag(first, second, board, pybl.FIRST) == pybl.SECOND
-
-    # 5のカードが盤面に無ければ合計が変わりうるので確保されない
-    board &= ~(1 << int(pybl.parse_card_str("R5")))
+    # 引き分けにしかならない場合も証明であり, 先に完成させた後手が自分の手番でのみ確保する
     assert pybl.judge_flag(first, second, board, pybl.FIRST) == pybl.NULL_PLAYER
+    assert pybl.judge_flag(first, second, board, pybl.SECOND) == pybl.SECOND
+
+    # 5のカードが盤面に無ければ先手がより強いホストを作りうるので確保されない
+    board &= ~(1 << int(pybl.parse_card_str("R5")))
+    assert pybl.judge_flag(first, second, board, pybl.SECOND) == pybl.NULL_PLAYER
 
 
 def test_judge_flag_rule2_only_for_turn_player():
@@ -129,10 +130,19 @@ def test_judge_flag_rule2_only_for_turn_player():
     assert pybl.judge_flag(first, second, board, pybl.SECOND) == pybl.NULL_PLAYER
 
 
+def test_judge_flag_rule1_only_for_turn_player():
+    # 先手のウェッジが後手のファランクスに勝つが, 先手が確保できるのは先手の手番のみ
+    first, second = cards("R3", "R4", "R5"), cards("Y8", "B8", "G8")
+    board = board_mask("R3", "R4", "R5", "Y8", "B8", "G8")
+    assert pybl.judge_flag(first, second, board, pybl.FIRST, first_completer=pybl.SECOND) == pybl.FIRST
+    assert pybl.judge_flag(first, second, board, pybl.SECOND, first_completer=pybl.SECOND) == pybl.NULL_PLAYER
+
+
 def test_judge_flag_rule1_tie_goes_to_first_completer():
     first, second = cards("Y7", "B2", "G1"), cards("Y3", "B3", "G4")
     board = board_mask("Y7", "B2", "G1", "Y3", "B3", "G4")
-    assert pybl.judge_flag(first, second, board, pybl.FIRST, first_completer=pybl.SECOND) == pybl.SECOND
+    assert pybl.judge_flag(first, second, board, pybl.SECOND, first_completer=pybl.SECOND) == pybl.SECOND
+    assert pybl.judge_flag(first, second, board, pybl.FIRST, first_completer=pybl.SECOND) == pybl.NULL_PLAYER
     with pytest.raises(ValueError):
         pybl.judge_flag(first, second, board, pybl.FIRST)
 

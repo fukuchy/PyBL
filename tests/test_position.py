@@ -156,10 +156,10 @@ def test_placement_after_set_position():
 
 
 def comparison_win_before_proof_position() -> dict:
-    """先手が B4 をフラッグ6 (index 5) に置くと, (1) で後手がフラッグ6 を確保して 5-6-7 の連続3本で勝利する.
+    """先手が B4 をフラッグ6 (index 5) に置くと, フラッグ6 は両側が完成し後手のウェッジが勝つ.
+    後手が確保すれば 5-6-7 の連続3本になるが, 確保できるのは後手の次の手番である.
 
-    同じ配置の後, 先手はフラッグ1 (index 0) を (2) 証明で確保でき, 確保すれば 1-2-3 の連続3本になるが,
-    (1) の段階で後手の勝利が決まるため, (2) の判定は行われない
+    同じ配置の後, 先手はフラッグ1 (index 0) を (2) 証明で確保でき, 1-2-3 の連続3本で勝利する
     """
     explicit_flags = {0: (cards("Y8", "Y9", "Y10"), cards("G9")),
                       5: (cards("R1", "O2"), cards("P5", "P6", "P7"))}
@@ -172,24 +172,31 @@ def comparison_win_before_proof_position() -> dict:
                           deck=deck, owners=[None, F, F, S, S, None, S, F, F])
 
 
-def test_comparison_win_ends_game_before_proof():
+def test_opponent_comparison_waits_for_its_turn():
+    """相手が (1) で勝つフラッグは手番プレイヤーの手番では確保されず, 手番プレイヤーが (2) で先に勝利する"""
     state = pybl.GameState(seed=0)
     state.set_position(**comparison_win_before_proof_position())
     assert not state.is_terminal
     claimed = state.play(pybl.make_move(pybl.parse_card_str("B4"), 5))
-    assert state.result == pybl.SECOND_WIN
-    assert claimed == 1 << 5
-    assert state.get_flag_owner(0) == pybl.NULL_PLAYER
+    assert claimed == 1 << 0
+    assert state.result == pybl.FIRST_WIN
+    assert state.get_flag_owner(5) == pybl.NULL_PLAYER
     state.undo()
-    assert not state.is_terminal and state.get_flag_owner(5) == pybl.NULL_PLAYER
+    assert not state.is_terminal and state.get_flag_owner(0) == pybl.NULL_PLAYER
 
 
-def test_proof_still_claimed_when_no_one_wins_by_comparison():
-    """(1) で勝利条件が成立しなければ, 同じ手で (2) の確保と勝利の確認が行われる"""
+def test_opponent_claims_comparison_on_its_next_turn():
+    """手番プレイヤーが勝利しなければ, 相手は次の手番 (ここでは配置できずパス) でフラッグを確保する"""
     position = comparison_win_before_proof_position()
-    position["owners"] = [None, F, F, S, F, None, S, F, S]      # 後手はフラッグ6 を確保しても連続3本にならない
+    position["owners"] = [None, S, F, S, F, None, S, F, S]      # 先手はフラッグ1 を確保しても勝利しない
     state = pybl.GameState(seed=0)
     state.set_position(**position)
     claimed = state.play(pybl.make_move(pybl.parse_card_str("B4"), 5))
-    assert claimed == (1 << 5) | (1 << 0)
-    assert state.result == pybl.FIRST_WIN
+    assert claimed == 1 << 0
+    assert state.result == pybl.NOT_OVER
+    assert state.get_flag_owner(5) == pybl.NULL_PLAYER
+
+    assert state.get_legal_moves().tolist() == [pybl.PASS_MOVE]
+    claimed = state.play(pybl.PASS_MOVE)
+    assert claimed == 1 << 5
+    assert state.result == pybl.SECOND_WIN     # フラッグ2, 4, 6, 7, 9 の5本
