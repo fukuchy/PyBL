@@ -31,6 +31,6 @@ namespace battleline
     // 完成させられない場合は NULL_STRENGTH を返す
     Strength best_completion(const int8_t* partial, int32_t count, CardSet available);
 
-    // best_completion の最弱版. 引き分け確定 (判定(3)) に用いる
+    // best_completion の最弱版
     Strength worst_completion(const int8_t* partial, int32_t count, CardSet available);
 }

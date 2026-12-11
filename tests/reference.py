@@ -56,31 +56,25 @@ def worst_completion(partial: list[int], available: set[int]):
 
 
 def judge_flag(cards: list[list[int]], first_completer, board: set[int], turn_player: int):
-    """フラッグを確保するプレイヤーを返す. 確保されなければ None"""
+    """手番プレイヤーがフラッグを確保できれば turn_player を返す. 確保されなければ None"""
     full = [len(cards[p]) == 3 for p in (FIRST, SECOND)]
 
-    # (1) 両側の比較
+    # (1) 両側の比較. 確保できるのは手番プレイヤーのみ
     if all(full):
         s0, s1 = strength(cards[FIRST]), strength(cards[SECOND])
         if s0 != s1:
-            return FIRST if s0 > s1 else SECOND
-        return first_completer
+            winner = FIRST if s0 > s1 else SECOND
+        else:
+            winner = first_completer
+        return winner if winner == turn_player else None
 
-    if not any(full):
+    # (2) 証明による確保: 手番プレイヤーの側のみが完成しており, 相手がどう完成させても自分に勝てない
+    opponent = 1 - turn_player
+    if not full[turn_player] or full[opponent]:
         return None
-
-    complete = FIRST if full[FIRST] else SECOND
-    incomplete = 1 - complete
-    mine = strength(cards[complete])
+    mine = strength(cards[turn_player])
     available = set(range(NUM_CARDS)) - board
-    outcomes = {strength(c) for c in completions(cards[incomplete], available)}
-
-    # (2) 証明による確保: 相手がどう完成させても自分に勝てない
-    if complete == turn_player and all(s <= mine for s in outcomes):
-        return complete
-
-    # (3) 引き分け確定: どう完成させても引き分けにしかならない
-    if outcomes == {mine}:
-        return first_completer
+    if all(strength(c) <= mine for c in completions(cards[opponent], available)):
+        return turn_player
 
     return None

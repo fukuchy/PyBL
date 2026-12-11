@@ -396,8 +396,8 @@ cdef void _build_flag(CFlag* flag, first_cards, second_cards, first_completer) e
 
 
 def judge_flag(first_cards, second_cards, board, turn_player: Player, first_completer: Player | None = None) -> Player:
-    """フラッグの確保判定 ((1) 両側の比較, (2) 証明による確保, (3) 引き分け確定) を行い, 確保するプレイヤーを返す.
-    確保されない場合は NULL_PLAYER を返す. board は盤面に出ている全てのカード (64bit整数).
+    """フラッグの確保判定 ((1) 両側の比較, (2) 証明による確保) を行い, turn_player が確保できれば turn_player を返す.
+    確保できるのは手番プレイヤーのみであり, それ以外の場合は NULL_PLAYER を返す. board は盤面に出ている全てのカード (64bit整数).
     first_completer は双方のフォーメーションが完成している場合にのみ必須"""
     cdef CFlag flag
     _check_player(turn_player)

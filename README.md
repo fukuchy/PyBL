@@ -42,7 +42,7 @@ pybl/
     ├── card_iterator.h   # CardSetからカードを列挙
     ├── formation.h/.cpp  # フォーメーションの判定と強さの計算
     ├── flag.h            # フラッグの状態
-    ├── judge.h/.cpp      # フラッグの確保判定 (1)(2)(3)
+    ├── judge.h/.cpp      # フラッグの確保判定 (1)(2)
     ├── movegen.h         # 合法手の生成
     ├── observation.h     # プレイヤーから見える情報
     ├── deck.h            # 山札
@@ -112,7 +112,7 @@ def choose_move(obs: pybl.Observation, num_samples: int = 1000) -> int:
 | `get_flag_cards(i, p)`, `get_flag_owner(i)`, `get_flag_first_completer(i)`, `get_flag_strength(i, p)` | フラッグ i の配置カード、確保者、先に完成させたプレイヤー、フォーメーションの強さ |
 | `get_claimed_flags(p)`, `get_placeable_flags(p)` | 確保済み・配置可能なフラッグ (ビットマスク) |
 | `get_legal_moves()`, `is_legal(m)` | 合法手 (`numpy.ndarray[int16]`)。配置できなければ `[PASS_MOVE]`、終局後は空 |
-| `play(m)` | 配置 → 判定と勝利条件の確認 ((1)、(2)、(3) の段階ごとに確認し、成立した時点で終局) → 補充 の順に1手進め、確保されたフラッグ (ビットマスク) を返す。非合法手は `ValueError` |
+| `play(m)` | 配置 → 手番プレイヤーによる確保の判定と勝利条件の確認 (成立した時点で終局) → 補充 の順に1手進め、確保されたフラッグ (ビットマスク) を返す。非合法手は `ValueError` |
 | `undo()` | 直前の `play` を取り消す |
 | `determinize(p, seed=None)` | p から見えないカードを、相手の手札と山札に無作為に再配分する (undo の履歴は破棄される) |
 | `random_playout(seed=None)` | 終局までランダムに着手し、結果を返す (この状態自体が終局まで進む) |
@@ -138,7 +138,7 @@ def choose_move(obs: pybl.Observation, num_samples: int = 1000) -> int:
 |---|---|
 | `evaluate_formation(a, b, c)`, `formation_type(a, b, c)` | 3枚のフォーメーションの強さ・種類 |
 | `best_completion(partial, available)`, `worst_completion(partial, available)` | partial (0 - 2枚) に available のカードを加えて作れる最強・最弱のフォーメーションの強さ。作れなければ `NULL_STRENGTH` |
-| `judge_flag(first_cards, second_cards, board, turn_player, first_completer=None)` | フラッグの確保判定を行い、確保するプレイヤーを返す |
+| `judge_flag(first_cards, second_cards, board, turn_player, first_completer=None)` | フラッグの確保判定を行い、`turn_player` が確保できれば `turn_player`、できなければ `NULL_PLAYER` を返す |
 | `make_card`, `card_color`, `card_rank`, `card_to_str`, `parse_card_str` | カードの生成と変換 |
 | `make_move`, `move_card`, `move_flag`, `move_to_str`, `parse_move_str` | 着手の生成と変換 |
 
@@ -162,4 +162,4 @@ def choose_move(obs: pybl.Observation, num_samples: int = 1000) -> int:
 
 - **両者連続パス時の強制終局**: 両プレイヤーが連続でパスした場合、それ以降状態が変化しないため、その時点で対局を終了します。確保したフラッグの数が多いプレイヤーを勝者とし、同数なら引き分けとします (`GameState.is_forced_termination` で判別できます)。
   - 実際の対局でこの状況になるのは、一方の手札と山札が尽き、もう一方が7枚の手札を持ったまま配置できず、残り1本のフラッグが証明で確保できない場合に限られます。このとき他の8本は4本ずつ確保されているため、結果は必ず引き分けになります。
-- **(3) 引き分け確定について**: 一方のみフォーメーションが完成しているとき、盤面に出ていないカードは必ず7枚以上あるため、実際の対局で (3) が成立することはありません (成立には盤面に出ていないカードが全て同じ数字である必要があります)。判定自体はルール通り実装しており、`judge_flag` で任意の盤面について確認できます。
+- **フラッグを確保できるのは手番プレイヤーのみ**: 両側の比較 (1) で勝つ場合も、証明 (2) が成立する場合も、フラッグを確保できるのは手番プレイヤーだけです。相手プレイヤーが確保できるフラッグは、相手プレイヤーの次の手番で確保されます。どう配置しても引き分けにしかならない場合は、先に完成させた側が勝つため (2) の証明に含まれます。
